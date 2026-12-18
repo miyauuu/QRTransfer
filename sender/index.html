@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob: data:">
+<title>紙便り ｜ 送信</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main>
+<header><strong><svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor"><path d="M0 0h14v14H0zM18 0h14v14H18zM0 18h14v14H0zM18 18h6v6h-6zM26 26h6v6h-6zM26 18h6v4h-6zM18 26h4v6h-4z"/></svg>紙便り</strong><b>送信専用</b><small>●　オフライン</small></header>
+<section>
+<div class="eyebrow">PAPER TRANSFER　/　SEND</div>
+<h1>ファイルを紙に印刷</h1>
+<p>ファイルをQRコードに変換し、A4用紙に自動で割り付けます。</p>
+<div class="panel">
+<label>印刷モード　<select id="mode">
+<option value="40">大容量　25,157 B / 枚</option>
+<option value="25">標準　10,483 B / 枚</option>
+<option value="15">従来　4,048 B / 枚</option>
+</select></label>
+<input hidden id="pick" type="file" >
+<button id="choose">ファイルを選択</button>
+<span id="limit">最大20枚</span>
+<div role="status" id="status"></div>
+</div>
+<div id="results"></div>
+<button hidden id="print">印刷する</button>
+<aside>A4 縦　 ·　片面　 ·　倍率 100%　 ·　ヘッダーとフッターなし<br>紙の内容は暗号化されません。印刷物は大切に保管してください。</aside>
+</section></main>
+<div id="pages"></div>
+<script src="qrcode.js"></script><script src="app.js"></script></body></html>

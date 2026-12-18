@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{--ink:#162d34;--accent:#34579d;margin:0;background:#f5f5ef;color:var(--ink);font:16px/1.75 "Yu Gothic UI",sans-serif}
+main{max-width:960px;margin:auto;padding:0 5%}
+header,strong,.panel{display:flex;align-items:center;gap:16px}
+header{padding:24px 0;border-bottom:1px solid #cfd5cf}
+strong{font-size:22px;letter-spacing:.1em}
+b{color:var(--accent);border:1px solid;padding:1px 10px;border-radius:5px;font-size:13px}
+small{margin-left:auto;color:#45665b}
+section{margin:60px auto 32px}
+.eyebrow{font:bold 13px monospace;color:var(--accent);letter-spacing:.14em}
+h1{font-size:clamp(26px,4vw,40px);margin:10px 0 0;letter-spacing:.035em}
+p{margin:6px 0 28px}
+.panel,article{padding:28px;background:white;border:1px solid #d5dcd8;border-radius:14px;flex-wrap:wrap;overflow-wrap:anywhere}
+button{background:var(--accent);color:white;padding:14px 24px;font:bold 16px sans-serif;border:0;border-radius:8px;cursor:pointer}
+button:hover{filter:brightness(1.16)}
+button:disabled{opacity:.5;cursor:wait}
+span,aside{font-size:14px;color:#516167}
+aside{margin:24px 0}
+#status:empty{display:none}
+#status{width:100%;font-weight:bold}
+article,#print{margin-top:18px}
+h3{margin:0}
+article button{margin-top:10px}
+.sheet{width:210mm;height:296mm;padding:10mm 12mm 0;margin:24px auto;background:white;color:black;break-inside:avoid}
+.sheet+.sheet{break-before:page}
+.top{height:17mm;display:flex;justify-content:space-between;font:bold 13pt monospace;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(3,62mm);grid-auto-rows:62mm;place-items:center}
+.grid svg{width:51mm;height:51mm}
+@page{size:A4;margin:0}
+@media print{main{display:none}body{background:white}.sheet{margin:0}}
