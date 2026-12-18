@@ -26,13 +26,19 @@ function symbol(bytes, slot, version){
 
 async function generate(file){
   const version=Number(mode.value), size=sizes[version], capacity=size*11;
-  if(!file.size || file.size>capacity*20)throw Error('1〜'+(capacity*20).toLocaleString()+' B のファイルを選択してください。');
-  const data=new Uint8Array(await file.arrayBuffer());
+  const name=new TextEncoder().encode(file.name);
+  if(!name.length || name.length>1024)throw Error('ファイル名が長すぎます。');
+  const max=capacity*20-name.length-2;
+  if(!file.size || file.size>max)throw Error('この名前では1〜'+max.toLocaleString()+' B のファイルを選択してください。');
+  const data=new Uint8Array(2+name.length+file.size);
+  new DataView(data.buffer).setUint16(0,name.length);
+  data.set(name,2);
+  data.set(new Uint8Array(await file.arrayBuffer()),2+name.length);
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
   const id=Array.from(hash.slice(0,6),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
   const count=Math.ceil(data.length/capacity);
   const packet=new Uint8Array(size+44), v=new DataView(packet.buffer);
-  packet.set([75,81,82,version===15?49:50]);
+  packet.set([75,81,82,51]);
   packet.set(hash,4);
   v.setUint32(36,data.length);
   for(let p=1;p<=count;p++){
@@ -55,7 +61,7 @@ async function generate(file){
       v.setUint16(42,s);
       grid+=symbol(packet,s,version);
     }
-    sheet.innerHTML='<div class="top"><div>KQR'+(version===15?1:2)+' V'+version+' / '+id+'</div><div>'+p+' / '+count+'</div></div><div class="grid">'+grid+'</div>';
+    sheet.innerHTML='<div class="top"><div>KQR3 V'+version+' / '+id+'</div><div>'+p+' / '+count+'</div></div><div class="grid">'+grid+'</div>';
     pages.append(sheet);
   }
   el('status').textContent=file.name+'　'+file.size+' B　｜　A4 × '+count+' 枚　｜　'+id;
@@ -65,7 +71,7 @@ pick.onchange=()=>{selected=pick.files[0];update()};
 mode.onchange=update;
 async function update(){
   const file=selected;
-  el('limit').textContent='最大 '+(sizes[mode.value]*220).toLocaleString()+' B（20枚）';
+  el('limit').textContent='最大 '+(sizes[mode.value]*220).toLocaleString()+' B（20枚・名前情報込み）';
   if(!file)return;
   pick.value='';
   mode.disabled=el('choose').disabled=true;

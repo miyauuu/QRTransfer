@@ -5,16 +5,16 @@ el('choose').onclick=()=>pick.click();
 const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
 function ingest(a){
   const size=a.length-44, capacity=size*11;
-  if(![368,953,2287].includes(size) || a[0]!==75 || a[1]!==81 || a[2]!==82 || a[3]!== (size===368?49:50))return false;
+  if(![368,953,2287].includes(size) || a[0]!==75 || a[1]!==81 || a[2]!==82 || (a[3]!==51 && a[3]!== (size===368?49:50)))return false;
   const v=new DataView(a.buffer,a.byteOffset,a.length);
   const n=v.getUint32(36), p=v.getUint16(40), s=v.getUint16(42);
   if(!n || n>capacity*20 || !p || p>Math.ceil(n/capacity) || !s || s>12 ||
     (s!==12 && (p-1)*capacity+(s-1)*size>=n))return false;
   const id=hex(a.slice(4,36));
-  const groupKey=id+":"+size;
+  const groupKey=id+":"+size+":"+a[3];
   if(!groups.has(groupKey)){
     if(groups.size>=20)throw Error('転送が20件に達しました。保存後に画面を更新してください。');
-    groups.set(groupKey,{n,id,size,capacity,chunks:new Map()});
+    groups.set(groupKey,{n,id,size,capacity,named:a[3]===51,chunks:new Map()});
   }
   const g=groups.get(groupKey), key=p*12+s, bytes=a.slice(44);
   const prev=g.chunks.get(key);
@@ -47,15 +47,29 @@ async function verify(g){
   if(missing.length)return {msg:'不足　'+missing.join('、')+' を追加してください。'};
   if(hex(new Uint8Array(await crypto.subtle.digest('SHA-256',out)))!==g.id)
     return {msg:'検証失敗。画面を更新して正しい紙を読み直してください。'};
-  return {out,msg:'検証済み'+(recovered.length?'　復旧　'+recovered.join('、'):'')};
+  const fallback='KQR-'+g.id.slice(0,12)+'.bin';
+  let name=fallback, start=0, notice='（旧形式・名前情報なし）';
+  if(g.named){
+    const length=out[0]*256+out[1];
+    start=2+length;
+    if(!length || length>1024 || start>=out.length)return {msg:'ファイル名情報が不正です。'};
+    let original;
+    try{original=new TextDecoder('utf-8',{fatal:true}).decode(out.subarray(2,start))}
+    catch{return {msg:'ファイル名情報が不正です。'}}
+    if(!/[<>:"/\\|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(original)){
+      name=original;
+      notice='';
+    }else notice='（安全のため名前を変更）';
+  }
+  return {out:out.subarray(start),name,msg:'検証済み　'+name+notice+(recovered.length?'　復旧　'+recovered.join('、'):'')};
 }
 async function render(){
   const results=el('results');
   results.replaceChildren();
   for(const g of groups.values()){
-    const {out,msg}=await verify(g);
+    const {out,name,msg}=await verify(g);
     const card=document.createElement('article'), title=document.createElement('h3');
-    title.textContent=g.id.slice(0,12)+'　'+g.n+' B　｜　全'+Math.ceil(g.n/g.capacity)+'枚　｜　読取 '+g.chunks.size+' QR';
+    title.textContent=g.id.slice(0,12)+'　'+(out?out.length+' B':'転送量 '+g.n+' B')+'　｜　全'+Math.ceil(g.n/g.capacity)+'枚　｜　読取 '+g.chunks.size+' QR';
     card.append(title,msg);
     if(out){
       const btn=document.createElement('button');
@@ -63,7 +77,7 @@ async function render(){
       btn.onclick=()=>{
         const link=document.createElement('a');
         link.href=URL.createObjectURL(new Blob([out],{type:'application/octet-stream'}));
-        link.download='KQR-'+g.id.slice(0,12)+'.bin';
+        link.download=name;
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       };
@@ -74,7 +88,35 @@ async function render(){
 }
 async function scan(file){
   if(!['image/jpeg','image/png'].includes(file.type)||file.size>64000000)throw Error('64 MB以下のPNG・JPEGを選んでください。');
-  const image=await createImageBitmap(file);
+  return decodePage(await createImageBitmap(file));
+}
+async function readPdf(file,errors){
+  if(file.size>256000000)throw Error('PDFは256 MB以下にしてください。');
+  const task=pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useWasm:false,useWorkerFetch:false,maxImageSize:50000000,disableFontFace:true});
+  try{
+    const doc=await task.promise;
+    if(doc.numPages>100)throw Error('PDFは100ページ以下にしてください。');
+    for(let num=1;num<=doc.numPages;num++){
+      el('status').textContent='PDF読み取り中　'+num+' / '+doc.numPages;
+      const canvas=document.createElement('canvas');
+      let page;
+      try{
+        page=await doc.getPage(num);
+        const bounds=page.getViewport({scale:1});
+        const longest=Math.max(bounds.width,bounds.height);
+        if(!Number.isFinite(longest)||longest<=0)throw Error('ページサイズが不正です。');
+        const viewport=page.getViewport({scale:4752/longest});
+        canvas.width=Math.round(viewport.width);
+        canvas.height=Math.round(viewport.height);
+        await page.render({canvasContext:canvas.getContext('2d'),viewport,annotationMode:0}).promise;
+        if(!await decodePage(canvas))throw Error('QRを検出できません。');
+      }catch(e){errors.push(file.name+' '+num+'ページ目　'+e.message)}
+      finally{canvas.width=0;page?.cleanup()}
+      await render();
+    }
+  }finally{await task.destroy()}
+}
+async function decodePage(image){
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   try{
@@ -112,7 +154,7 @@ async function scan(file){
       if(hits)break;
     }
     return hits;
-  }finally{image.close();canvas.width=0}
+  }finally{image.close?.();canvas.width=0}
 }
 pick.onchange=async()=>{
   const files=Array.from(pick.files);
@@ -123,11 +165,12 @@ pick.onchange=async()=>{
   try{
     for(const [i,file] of files.entries()){
       status.textContent='読み取り中　'+(i+1)+' / '+files.length;
-      try{if(!await scan(file))errors.push(file.name+'　QRを検出できません。向きと倍率を確認してください。')}
-      catch(e){errors.push(file.name+'　'+e.message)}
+      try{if(file.type==='application/pdf'||/\.pdf$/i.test(file.name))await readPdf(file,errors);
+      else if(!await scan(file))errors.push(file.name+'　QRを検出できません。向きと倍率を確認してください。')}
+      catch(e){errors.push(file.name+'　'+(e.name==='PasswordException'?'パスワード付きPDFは非対応です。':e.message))}
       await render();
     }
-    status.textContent='今回の画像　'+files.length+'枚　'+errors.join('　');
+    status.textContent='今回のファイル　'+files.length+'件　'+errors.join('　');
   }catch(e){status.textContent='処理失敗　'+e.message}
   finally{el('choose').disabled=false;el('results').inert=false}
 };

@@ -10,11 +10,11 @@
 <section>
 <div class="eyebrow">PAPER TRANSFER　/　RECEIVE</div>
 <h1>紙からファイルを復元</h1>
-<p>600 dpiでスキャンしたA4全体の画像を、順不同で読み込めます。</p>
+<p>600 dpiでスキャンしたA4全体の画像や複数ページのPDFを、順不同で読み込めます。</p>
 <div class="panel">
-<input hidden id="pick" type="file" multiple accept="image/png,image/jpeg">
-<button id="choose">＋　スキャン画像を選択</button>
-<span>PNG・JPEG　/　複数選択可</span>
+<input hidden id="pick" type="file" multiple accept="image/png,image/jpeg,application/pdf,.pdf">
+<button id="choose">＋　画像・PDFを選択</button>
+<span>PDF・PNG・JPEG　/　複数選択可</span>
 <div role="status" id="status"></div>
 </div>
 <div id="results"></div>
@@ -22,4 +22,4 @@
 <aside>不足があれば、そのページを再スキャンして追加してください。<br>画面を閉じると読み取り結果は消えます。復元元を確認してから保存してください。</aside>
 </section></main>
 
-<script src="jsQR.js"></script><script src="app.js"></script></body></html>
+<script src="pdf.worker.js"></script><script src="pdf.js"></script><script src="jsQR.js"></script><script src="app.js"></script></body></html>
